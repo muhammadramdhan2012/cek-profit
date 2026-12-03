@@ -1031,10 +1031,12 @@
   const ASUMSI = {
     jumlah_dan_potongan_sama: 'Perkiraan, bila jumlah terjual dan persen potongan marketplace tetap sama.',
     berhenti_menjual_rugi: 'Perkiraan kerugian yang tidak terjadi bila produk ini berhenti dijual rugi. Harga impas belum bisa dihitung.',
+    biaya_refund: 'Semua pesanan produk ini direfund atau batal, tetapi marketplace tetap memotong biaya. Kerugiannya dari refund, bukan dari harga.',
   };
   const tindakanTeks = (t) => (t.jenis === 'naikkan_ke_impas' ? `Naikkan harga ke ${fmt(t.ke)} (harga impas, sekarang rata-rata ${fmt(t.dari)})`
     : t.jenis === 'naikkan_ke_target' ? `Naikkan harga ke ${fmt(t.ke)} (harga target, sekarang rata-rata ${fmt(t.dari)})`
-      : 'Tinjau harga dan modalnya, atau hentikan penjualan yang rugi');
+      : t.jenis === 'biaya_pesanan_refund' ? 'Rugi dari biaya pesanan yang direfund; cek alasan retur di Retur & refund'
+        : 'Tinjau harga dan modalnya, atau hentikan penjualan yang rugi');
   function bocorCard(r, lengkap) {
     if (!r || !r.ready || !r.kebocoran) return '';
     const k = r.kebocoran, pro = isPro(), N = CekAkses.BATAS_KEBOCORAN_GRATIS;
@@ -2112,9 +2114,9 @@
     },
     tiktok: {
       income: { st: 'ok', kind: 'tiktok_income', fmt: '.xlsx', how: 'Keuangan › Transaksi › Unduh (pesanan Tokopedia ikut di sini)' },
-      orders: { st: 'beta', kind: 'tiktok_orders', fmt: '.csv', how: 'Pesanan › Kelola pesanan › Ekspor', note: BETA_EXPORT },
+      orders: { st: 'beta', kind: 'tiktok_orders', fmt: '.xlsx / .csv', how: 'Pesanan › Kelola pesanan › Ekspor', note: BETA_EXPORT },
       ads: { st: 'need', note: 'Laporan iklan belum dibaca. Agar tidak terhitung dua kali, biaya iklan bisa dicatat sebagai biaya tetap di Pengaturan.' },
-      return: { st: 'ok', kind: 'tiktok_return', fmt: '.csv' },
+      return: { st: 'ok', kind: 'tiktok_return', fmt: '.xlsx / .csv' },
       balance: PERLU, payout: { st: 'need', note: 'Pencairan dana tidak pernah dihitung sebagai penjualan.' }, product: PERLU, modal: MODAL_SUP,
     },
     // Batch 3C: laporan keuangan Tokopedia = Laporan Penghasilan TikTok Shop gabungan (diuji dengan file asli); parser TikTok dipakai ulang.
@@ -2122,7 +2124,7 @@
       income: { st: 'ok', kind: 'tiktok_income', fmt: '.xlsx', how: 'TikTok Seller Center › Keuangan › Transaksi › Unduh',
         guna: 'Satu file berisi transaksi Tokopedia dan TikTok Shop. Kanalnya dipisahkan dari kolom "Sumber pesanan".',
         note: 'File ini sama dengan Laporan Penghasilan di tab TikTok Shop. Cukup unggah sekali; bila terunggah di dua tab, transaksinya tetap dihitung sekali.' },
-      orders: { st: 'beta', kind: 'tiktok_orders', fmt: '.csv', how: 'TikTok Seller Center › Pesanan › Kelola pesanan › Ekspor',
+      orders: { st: 'beta', kind: 'tiktok_orders', fmt: '.xlsx / .csv', how: 'TikTok Seller Center › Pesanan › Kelola pesanan › Ekspor',
         guna: 'Membaca SKU, variasi, dan jumlah barang pesanan Tokopedia dan TikTok Shop. Tidak menambah penjualan.', note: BETA_EXPORT },
       ads: PERLU, return: PERLU,
       balance: PERLU, payout: PERLU, product: PERLU, modal: MODAL_SUP,
@@ -2162,7 +2164,7 @@
   }
   const chip = ([c, t]) => `<span class="pd-chip ${c}">${esc(t)}</span>`;
   /** Input file per jenis laporan (tidak `hidden`, agar terjangkau Tab). Label tombolnya ditulis oleh pemanggil. */
-  const inputLaporan = (mp, cat, sup) => (demo || !sup.kind ? '' : `<input id="in-${mp}-${cat}" class="sr-only pick" type="file" multiple accept="${sup.fmt === '.csv' ? '.csv' : '.xlsx,.xls,.csv'}" data-expect="${sup.kind}" aria-label="Pilih file ${NAMA_SINGKAT[cat]} ${MP_NAMA[mp]}">`);
+  const inputLaporan = (mp, cat, sup) => (demo || !sup.kind ? '' : `<input id="in-${mp}-${cat}" class="sr-only pick" type="file" multiple accept=".xlsx,.xls,.csv" data-expect="${sup.kind}" aria-label="Pilih file ${NAMA_SINGKAT[cat]} ${MP_NAMA[mp]}">`);
   const tagLaporan = (cat, sup) => `${PERAN[cat] === 'utama' ? '<span class="pd-tag wajib">Wajib</span>' : '<span class="pd-tag">Opsional</span>'}${sup.st === 'beta' ? '<span class="pd-tag beta" title="Belum diuji dengan semua format file asli">Beta</span>' : ''}`;
   /** Langkah unduh dari jalur menu yang sudah tercatat di SUMBER (tidak ditambah langkah karangan). */
   function caraDownload(mp, sup) {
