@@ -1875,6 +1875,11 @@ const Engine = (() => {
       const refunded = bukti.units;
       let modal = 0, ok = true, unresolved = false;
       const totalQty = lines.reduce((a, l) => a + l.qty, 0) || 1;
+      // Modal rata-rata (persen dari harga jual) dibagi menurut NILAI tiap baris, sama seperti Shopee (harga barangnya
+      // sendiri). Dulu dibagi menurut jumlah barang: barang murah dalam pesanan campuran ikut "bermodal" harga barang lain
+      // (perbaikan disetujui pemilik 4 Des 2026). Tanpa nilai baris → kembali ke jumlah barang.
+      const totalNilai = lines.reduce((a, l) => a + (l.subtotal > 0 ? l.subtotal : 0), 0);
+      const bobotNilai = (l) => (totalNilai > 0 ? (l.subtotal > 0 ? l.subtotal : 0) / totalNilai : l.qty / totalQty);
       const notes = lines.map((l) => {
         const entry = catalog.pada(catalog.find([l.skuId, l.sellerSku], l.name, l.variant), r.orderDate);   // riwayat modal (A.23)
         // Unit terjual bersih: tanpa refund = qty; refund penuh = 0 (perilaku lama); refund parsial = qty − unit
@@ -1882,7 +1887,7 @@ const Engine = (() => {
         const qtyNet = !partial ? l.qty * share : refunded ? l.qty - refunded.get(String(l.skuId)) : NaN;
         let cost;
         if (entry) { cost = entry.cost * qtyNet; ttUnitCost.set(l.skuId, entry.cost); }
-        else if (isOk(fallback)) cost = partial ? NaN : Math.max(r.sales, 0) * fallback * (l.qty / totalQty);
+        else if (isOk(fallback)) cost = partial ? NaN : Math.max(r.sales, 0) * fallback * bobotNilai(l);
         else { cost = NaN; ok = false; linesWithoutCost++; }
         if (partial && !isOk(cost) && (entry || isOk(fallback))) { ok = false; unresolved = true; }
         modal += isOk(cost) ? cost : 0;
@@ -2651,7 +2656,11 @@ const Engine = (() => {
     // Menghentikan kerugian nyata didahulukan atas mengejar target (peluang), lalu dampak terbesar.
     const urut = (t) => (t.jenis === 'naikkan_ke_target' ? 1 : 0);
     const tindakan = [
-      ...rugi.map((p) => (harga(p, p.breakEven)
+      // Rugi tanpa penjualan bersih (semua pesanannya direfund/batal, tersisa biaya marketplace): penyebabnya refund,
+      // bukan harga → saran sendiri.
+      ...rugi.map((p) => (!(p.sales > 0)
+        ? { jenis: 'biaya_pesanan_refund', key: p.key, name: p.name, platform: p.platform, dampak: p.nilai, asumsi: 'biaya_refund' }
+        : harga(p, p.breakEven)
         ? { jenis: 'naikkan_ke_impas', key: p.key, name: p.name, platform: p.platform, dari: p.avgPrice, ke: p.breakEven, dampak: p.nilai, asumsi: 'jumlah_dan_potongan_sama' }
         : { jenis: 'tinjau_produk_rugi', key: p.key, name: p.name, platform: p.platform, dampak: p.nilai, asumsi: 'berhenti_menjual_rugi' })),
       ...tipis.map((p) => (harga(p, p.targetPrice)
