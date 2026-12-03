@@ -2185,3 +2185,6 @@ button.lk-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Data laporan tersimpan di perangkat ini (simpan-lokal.js). */
 .lokal-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .lokal-info p { margin: 0; color: var(--ink-2); flex: 1 1 240px; }
+/* A.26: pilihan marketplace untuk tiap biaya operasional, satu baris penuh di bawah nama dan jumlah. */
+.cost-row .fc-untuk { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm, .875rem); color: var(--ink-2); margin-bottom: 6px; }
+.cost-row .fc-untuk select { width: auto; min-height: 38px; padding: 6px 10px; }

@@ -221,7 +221,7 @@ test('U1 Laba/Produk/nota tidak membuat margin baru di UI', () => {
   truthy(!/p\.\w+\s*[-+*/]\s*[\w(]/.test(cut('  function productSheet(r) {', '  /* ---------- laba (UI-3)')), 'laci produk tanpa hitungan dari field produk');
 });
 test('U2 nota & jejak uang: struktur, nilai belum diketahui, bukan rekonsiliasi pencairan', () => {
-  for (const s of ["'Dana diterima'", "'Modal / HPP'", "'Kerugian retur'", "'Biaya operasional'", "'Laba dari data tersedia'"]) truthy(notaSrc.includes(s), `nota memuat ${s}`);
+  for (const s of ["'Dana diterima'", "'Modal / HPP'", "'Kerugian retur'", "'Biaya operasional'", "OT.label"]) truthy(notaSrc.includes(s), `nota memuat ${s}`);
   truthy(/\+ \$\{num\(rb\.kerugianTanpaNilai\)\} kasus nilainya belum diketahui\./.test(notaSrc) && /\+ \$\{num\(rb\.kerugianTanpaNilai\)\} kasus nilainya belum diketahui\./.test(labaSrc), '"+ N kasus nilainya belum diketahui."');
   truthy(/ok\(v\) \? fmt\(v\) : '<span class="unk">Belum diketahui<\/span>'/.test(notaSrc), 'nota: nilai tidak diketahui → "Belum diketahui", bukan Rp0');
   truthy(labaSrc.includes('Berdasarkan laporan yang diunggah. Dana dilepas belum tentu sama dengan dana yang sudah masuk rekening.'), 'label jejak uang');
