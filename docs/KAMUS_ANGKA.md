@@ -552,6 +552,26 @@ perusahaan/supplier di luar Shopee).
 Penerapan: `assets/engine.js` (`pemasukanLain`, `labaSetelahIsian`), `assets/app.js` (`pemasukanPanel`, `isianLuar`),
 `assets/report.js`. Tes: `node tests/pemasukan-lain.test.js`.
 
+### A.26 Biaya operasional per marketplace
+Status: **DITETAPKAN pemilik (4 Des 2026,** "saya setuju a dan c", dari temuan: TikTok saja tampak rugi karena
+menanggung seluruh biaya operasional toko, padahal "Semua" untung).
+
+- Setiap biaya operasional punya tujuan: **Semua marketplace** (biaya bersama; bawaan, termasuk data lama tanpa
+  tujuan), **Shopee saja**, atau **TikTok Shop saja**.
+- **Biaya bersama** dikurangkan hanya bila tampilan mencakup semua marketplace yang ada di data. Saat satu marketplace
+  dipilih, biaya bersama **tidak dibebankan** (tidak dibagi dengan tebakan porsi penjualan) dan ditampilkan sebagai
+  catatan berisi nominal per bulannya.
+- **Biaya khusus** marketplace dikurangkan hanya bila marketplace itu ada dalam tampilan; tidak pernah dari
+  marketplace lain. Biaya khusus untuk marketplace yang datanya tidak ada → tidak dihitung, diberi catatan.
+- Label angka utama saat biaya bersama tidak dibebankan: "Laba sebelum biaya operasional" (tidak ada biaya khusus)
+  atau "Laba sebelum biaya bersama" (ada biaya khusus yang dikurangkan). "Laba dari data tersedia" hanya untuk tampilan
+  yang memuat seluruh biaya yang relevan.
+- Laba setelah modal, laba per produk, dan jumlah bulan (A.13) tidak berubah. Laba Shopee + laba TikTok − biaya bersama
+  = laba Semua.
+- Temuan "laba belum menutup biaya operasional" tidak ditampilkan pada tampilan satu marketplace.
+Penerapan: `assets/engine.js` (`bagiOpex`, `opexBagian`), `assets/report.js` (`opexTampil`), `assets/app.js`.
+Tes: `node tests/opex-marketplace.test.js`.
+
 ## B. Implementasi kode saat ini (`assets/engine.js`, per 14 Okt 2026, commit `a31eddb`)
 
 Bagian ini menggambarkan apa yang **dihitung**, bukan apa yang **benar**. Selama definisi A belum disetujui, kolom
@@ -569,7 +589,7 @@ penilaian hanya memakai:
 | Modal barang | `totalModal` | Per produk: `modal per unit × qty × (harga+refund)/harga`; qty = 1 bila export pesanan tidak ada; bila export ada, baris variasi bernama sama terhitung ganda (KNOWN_ISSUES H1/H3). Reseller: `(harga+refund) × rasio acuan`. | `assets/engine.js:445`, `assets/engine.js:455-458`, `assets/engine.js:509-512` | **Tidak sejalan dengan usulan A.6** pada kasus qty diasumsikan (H1) dan variasi (H3); sisanya perlu verifikasi. |
 | Retur yang tidak kembali | `lostCertain` | Perkiraan modal kasus yang ditandai "Tidak kembali" | `assets/engine.js:601-607`, `assets/engine.js:613` | **Perlu verifikasi** terhadap A.7 dan A.9. Lihat B.1. |
 | Margin (UI: "Margin kotor" / "Margin setelah modal") | `totalMargin` | `Dana diterima (pesanan bermodal) − modal − packing − retur tidak kembali` | `assets/engine.js:476`, `assets/engine.js:535`, `assets/engine.js:630` | Strukturnya mendekati **margin kontribusi** (usulan A.11), bukan laba kotor (A.12). **Perlu verifikasi**; nama di UI perlu keputusan (B.2). |
-| Biaya operasional | `opex` | `biaya tetap per bulan × monthsSpan`; dengan filter: jumlah bulan pesanan yang dipilih, tanpa filter: hari dana dilepas ÷ 30,4 | `assets/engine.js` (`monthsSpan`, `dasarBulan`) | Jumlah bulan ditetapkan pemilik 26 Nov 2026 (A.13). |
+| Biaya operasional | `opex` | `biaya per bulan yang dibebankan ke tampilan (A.26) × monthsSpan`; dengan filter: jumlah bulan pesanan yang dipilih, tanpa filter: hari dana dilepas ÷ 30,4 | `assets/engine.js` (`monthsSpan`, `dasarBulan`) | Jumlah bulan ditetapkan pemilik 26 Nov 2026 (A.13). |
 | Laba bersih | `netProfit` | `totalMargin − opex` | `assets/engine.js:652` | Strukturnya mendekati **laba operasional** (usulan A.13). Nama "laba bersih" tidak sejalan dengan usulan A.14 karena pajak/bunga tidak dihitung. |
 | Modal diketahui | `coverage` | Penjualan pesanan bermodal ÷ seluruh penjualan | `assets/engine.js:627` | **Sejalan dengan usulan A.1, belum disetujui**, tetapi tidak mencerminkan asumsi qty (H1). |
 | Tarif efektif | `feeModel` | Tetap = `−biaya proses ÷ pesanan`; persen = `−(potongan − biaya proses) ÷ penjualan` | `assets/engine.js:573` | **Sejalan dengan usulan A.18, belum disetujui**; biaya logistik TikTok ikut masuk persen (L7). |

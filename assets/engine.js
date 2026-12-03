@@ -1148,12 +1148,37 @@ const Engine = (() => {
   const isPartialRefund = (net, gross, refund) => refund !== 0 && gross > 0 && net > 0 && net < gross;
   const monthOf = (d) => (d ? d.slice(0, 7) : '');
   const daysBetween = (a, b) => (!a || !b ? 0 : Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1);
-  const fixedPerMonth = (s) => (s.fixedCosts || []).reduce((a, c) => a + (isOk(c.amount) ? c.amount : 0), 0);
+  /** Marketplace tujuan satu biaya operasional. Data lama tanpa `untuk` = biaya bersama seluruh toko. */
+  const untukOpex = (c) => (c && (c.untuk === 'shopee' || c.untuk === 'tiktok') ? c.untuk : 'semua');
+  /**
+   * A.26 (DITETAPKAN pemilik 4 Des 2026): pembebanan biaya operasional per tampilan marketplace.
+   *  - biaya khusus Shopee/TikTok dikurangkan hanya bila marketplace itu ada dalam tampilan;
+   *  - biaya bersama dikurangkan hanya bila tampilan mencakup SEMUA marketplace yang ada di data. Saat satu marketplace
+   *    dipilih, biaya bersama tidak dibebankan (bukan dibagi dengan tebakan) dan ditampilkan sebagai catatan.
+   * @param has        marketplace dalam tampilan (sudah dipotong ketersediaan data)
+   * @param available  marketplace yang ada di data
+   */
+  function bagiOpex(settings, has, available) {
+    const semuaMarketplace = ['shopee', 'tiktok'].every((k) => !available[k] || has[k]);
+    const out = { semuaMarketplace, dibebankan: 0, bersama: 0, khusus: { shopee: 0, tiktok: 0 }, bersamaTidakDibebankan: 0, khususTidakDibebankan: { shopee: 0, tiktok: 0 } };
+    for (const c of settings.fixedCosts || []) {
+      if (!isOk(c && c.amount) || !(c.amount > 0)) continue;
+      const u = untukOpex(c);
+      if (u === 'semua') {
+        out.bersama += c.amount;
+        if (semuaMarketplace) out.dibebankan += c.amount; else out.bersamaTidakDibebankan += c.amount;
+      } else {
+        out.khusus[u] += c.amount;
+        if (has[u]) out.dibebankan += c.amount; else out.khususTidakDibebankan[u] += c.amount;
+      }
+    }
+    return out;
+  }
 
   /**
    * @param parsed     hasil parseWorkbook untuk semua file
    * @param settings   {modalMode:'produk'|'acuan', catalog:[{kode,nama,variasi,cost}], fallbackPct, mitra, coret, periods,
-   *                    packing, fixedCosts:[{label,amount}], targetMargin,
+   *                    packing, fixedCosts:[{label,amount,untuk?:'shopee'|'tiktok'}] (tanpa untuk = biaya bersama, A.26), targetMargin,
    *                    extraCostPct: biaya kulakan (ongkir beli, dll.) dalam % dari harga beli, ditambahkan ke modal per produk}
    * @param caseState  {kunciRetur: 'belum'|'kembali'|'hilang'}
    * @param filter     {platforms: ['shopee','tiktok'], from: 'YYYY-MM', to: 'YYYY-MM'} (bulan pesanan)
@@ -2223,7 +2248,8 @@ const Engine = (() => {
       return { total: rincian.reduce((a, x) => a + x.amount, 0), rincian };
     })();
     const orders = pick((p) => p.orders);
-    const fixedMonthly = fixedPerMonth(settings);
+    const opexBagian = bagiOpex(settings, has, available);
+    const fixedMonthly = opexBagian.dibebankan;   // per bulan, hanya yang dibebankan ke tampilan ini (A.26)
     const opex = fixedMonthly * monthsSpan;
     const monthList = [...months.values()].filter((x) => x.month !== '—').sort((a, b) => a.month.localeCompare(b.month));
     /* B4 / A.17 (DITETAPKAN pemilik 31 Okt 2026): bulan pesanan M dianggap LENGKAP untuk satu marketplace bila periode
@@ -2616,7 +2642,7 @@ const Engine = (() => {
       totalModal: pick((p) => p.modal), totalPacking: pick((p) => p.packing), knownReceived: pick((p) => p.knownReceived), knownPacking: pick((p) => p.knownPacking), adjustments: pick((p) => p.adj),
       orders, first, last, days, monthsSpan, dasarBulan, feeModel: feeModels,
       perMonth: ready && monthsSpan > 0 ? totalMargin / monthsSpan : NaN, perOrder: ready && orders ? totalMargin / orders : NaN,
-      fixedMonthly, opex, netProfit: ready ? totalMargin - opex : NaN,
+      fixedMonthly, opexBagian, opex, netProfit: ready ? totalMargin - opex : NaN,
       pemasukanLain, labaSetelahIsian: ready && pemasukanLain.total > 0 ? totalMargin - opex + pemasukanLain.total : NaN,
       months: monthList, allMonths: [...allMonths].sort(), buckets: buckets.filter((b) => b.orders > 0),
       products, cases, catSummary: Object.values(catSummary), dupes: m.dupes, target, shopeeFormatLama: m.shopeeFormatLama || null,
@@ -2781,7 +2807,7 @@ const Engine = (() => {
       add(isOk(share) && share > 0.03 ? 'warn' : 'info', 58, title,
         `${detail}${unchecked ? ` ${unchecked} kasus belum dicek apakah barangnya kembali.` : ''}`, unchecked ? 'Tandai status barang di bagian Retur.' : '');
     }
-    if (r.ready && r.fixedMonthly > 0) {
+    if (r.ready && r.fixedMonthly > 0 && !(r.opexBagian.bersamaTidakDibebankan > 0)) {
       const net = r.netProfit;
       add(net < 0 ? 'bad' : 'good', 92, net < 0 ? 'Laba belum menutup biaya operasional' : 'Laba menutup biaya operasional',
         `Biaya tetap ${rp(r.fixedMonthly)}/bulan. Laba dari data tersedia periode ini ${rp(net)}.`, net < 0 ? `Butuh tambahan laba ${rp(-net / Math.max(r.monthsSpan, 1))} per bulan.` : '');

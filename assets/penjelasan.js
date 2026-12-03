@@ -298,7 +298,7 @@ const CekInfo = (() => {
     packing_in: { t: 'Packing per pesanan', a: 'Rata-rata biaya bungkus untuk satu pesanan.', h: 'Jumlahkan belanja bahan packing sebulan, bagi dengan jumlah pesanan sebulan.' },
     target_margin: { t: 'Target margin per produk', a: 'Persentase sisa uang yang Anda inginkan dari setiap penjualan.', h: 'Dipakai untuk status Tipis/Sehat dan harga target.', b: 'Banyak toko memakai 15–25%. Produk yang cepat laku boleh lebih rendah.' },
     target_laba_in: { t: 'Target laba per bulan', a: 'Laba bulanan yang ingin Anda capai.', h: 'Ditampilkan di ringkasan: berapa bulan yang mencapai target.' },
-    opex_in: { t: 'Biaya operasional per bulan', a: 'Biaya tetap toko: gaji, sewa, internet, iklan di luar marketplace.', h: 'Iklan di dalam marketplace yang dipotong dari saldo iklan tidak tercatat di Laporan Penghasilan, jadi masukkan juga di sini.' },
+    opex_in: { t: 'Biaya operasional per bulan', a: 'Biaya tetap toko: gaji, sewa, internet, iklan di luar marketplace.', h: 'Iklan di dalam marketplace yang dipotong dari saldo iklan tidak tercatat di Laporan Penghasilan, jadi masukkan juga di sini. Pilih "Untuk": biaya Semua marketplace hanya dikurangkan saat Anda melihat semua marketplace; biaya khusus Shopee atau TikTok Shop hanya dikurangkan dari marketplace itu.' },
   };
 
   /** @returns {{t:string,a:string,h?:string,b?:string,d?:string}|null} */

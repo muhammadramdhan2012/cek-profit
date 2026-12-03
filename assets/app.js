@@ -855,7 +855,7 @@
     const FREE = BATAS_GRATIS.temuan;
     const ins = pro ? r.insights : r.insights.slice(0, FREE);   // akun gratis: 2 temuan pertama (aturan lama tetap)
     const K = r.kepastian, c = K.cakupan;
-    const opex = r.fixedMonthly > 0;
+    const opex = r.fixedMonthly > 0, OT = CekReport.opexTampil(r);
     const laba = opex ? r.netProfit : r.totalMargin;
     const parts = covParts(r);
     const barOk = c.penjualan.total > 0 && parts.every((p) => p.v >= 0);
@@ -874,7 +874,7 @@
       const lo = Math.min(...sv), hi = Math.max(...sv), span = hi - lo || 1, W = 220, H = 56;
       const pts = sv.map((v, i) => `${(i * W / (sv.length - 1)).toFixed(1)},${(H - 4 - (v - lo) * (H - 8) / span).toFixed(1)}`);
       return `<figure class="ph-spark" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path class="area" d="M0,${H} L${pts.join(' L')} L${W},${H} Z"/><path class="line" d="M${pts.join(' L')}"/></svg>
-        <figcaption>${opex ? 'Laba dari data tersedia' : 'Laba setelah modal'} per bulan, ${num(sv.length)} bulan</figcaption></figure>`;
+        <figcaption>${opex ? OT.label : 'Laba setelah modal'} per bulan, ${num(sv.length)} bulan</figcaption></figure>`;
     })();
     const kpiTiles = `<section class="d3-tiles" aria-label="Angka pendukung">
         ${kpi(`Penjualan${qi('penjualan', 'Penjualan')}`, r.totalSales, `${num(r.orders)} pesanan terjual${heldShort(r)}`, '', '', 'sales')}
@@ -885,8 +885,8 @@
     return `${ajakDaftar(r)}<div class="dash d3">
       <div class="d3-top">
         <section class="dash-hero d3-profit" aria-label="Laba">
-          ${kpi(`Laba dari data tersedia${qi('laba_bersih', 'Laba dari data tersedia')}`, r.ready ? laba : '<span class="faint">Belum dihitung</span>',
-            `${r.ready ? `${opex ? 'setelah biaya operasional yang tercatat. ' : ''}${pct(r.coverage, 0)} penjualan masuk dalam perhitungan` : 'isi modal produk agar laba bisa dihitung'}${heldShort(r)}${r.ready && rentangTeks(r) ? `. ${rentangTeks(r)}` : ''}`,
+          ${kpi(`${OT.label}${qi('laba_bersih', OT.label)}`, r.ready ? laba : '<span class="faint">Belum dihitung</span>',
+            `${r.ready ? `${opex ? `setelah biaya operasional ${OT.asal}. ` : ''}${OT.catatan ? `${esc(OT.catatan)} ` : ''}${pct(r.coverage, 0)} penjualan masuk dalam perhitungan` : 'isi modal produk agar laba bisa dihitung'}${heldShort(r)}${r.ready && rentangTeks(r) ? `. ${rentangTeks(r)}` : ''}`,
             'is-hero', `<div class="m-status">${finalBadge}</div>${spark}<div class="ph-cta">${r.ready ? '<button type="button" class="btn sm ph-btn" data-go="biaya">Lihat rincian laba<svg class="arr" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' : '<button type="button" class="btn sm ph-btn" data-go="data" data-section="modal">Isi modal</button>'}</div>`)}
         </section>
 
@@ -1005,7 +1005,7 @@
   /** Ke mana uang pergi: nominal dari engine, tidak dipaksa menjadi 100%. */
   function moneyCard(r) {
     const c = r.kepastian.cakupan, rb = r.kepastian.risikoBarang;
-    const opex = r.fixedMonthly > 0;
+    const opex = r.fixedMonthly > 0, OT = CekReport.opexTampil(r);
     const rows = [
       { label: 'Penjualan', v: r.totalSales, cls: 'base', note: `${num(r.orders)} pesanan terjual` },
       { label: 'Potongan marketplace', v: -r.totalFees, cls: 'cost', note: 'admin, ongkir, komisi, dan biaya lain dari laporan' },
@@ -1013,9 +1013,9 @@
       ...(r.ready ? [{ label: 'Modal / HPP', v: r.totalModal, cls: 'cost', note: 'dari penjualan yang modalnya diketahui' }] : [{ label: 'Modal / HPP', v: NaN, cls: 'unknown', note: 'modal belum diisi' }]),
       ...(r.knownPacking ? [{ label: typeOf(st()) === 'dropship' ? 'Biaya dropship' : 'Packing', v: r.knownPacking, cls: 'cost', note: 'biaya per pesanan yang Anda isi' }] : []),
       ...(r.lostCertain || rb.kerugianTanpaNilai ? [{ label: 'Kerugian barang retur', v: r.lostCertain || NaN, cls: 'cost', note: rb.kerugianTanpaNilai ? `${num(rb.kerugianTanpaNilai)} kasus tanpa nilai belum dikurangkan` : 'barang yang Anda tandai tidak kembali' }] : []),
-      ...(opex ? [{ label: 'Biaya operasional', v: r.opex, cls: 'cost', note: `${fmt(r.fixedMonthly)} per bulan yang Anda isi × ${teksBulan(r)}` }] : []),
+      ...(opex ? [{ label: 'Biaya operasional', v: r.opex, cls: 'cost', note: `${fmt(r.fixedMonthly)} per bulan ${OT.asal} × ${teksBulan(r)}` }] : []),
       ...(Math.abs(c.dikeluarkan.danaDiterima) >= 1 ? [{ label: 'Tidak dihitung', v: c.dikeluarkan.danaDiterima, cls: 'unknown', note: `dana dari ${num(c.dikeluarkan.jumlahPesanan)} pesanan yang HPP-nya belum dapat dihitung` }] : []),
-      ...(r.ready ? [{ label: 'Laba dari data tersedia', v: opex ? r.netProfit : r.totalMargin, cls: 'profit', note: opex ? 'setelah biaya operasional yang tercatat' : 'setelah modal dan biaya yang tercatat' }] : []),
+      ...(r.ready ? [{ label: OT.label, v: opex ? r.netProfit : r.totalMargin, cls: 'profit', note: OT.catatan || (opex ? 'setelah biaya operasional yang tercatat' : 'setelah modal dan biaya yang tercatat') }] : []),
     ];
     const max = Math.max(...rows.filter((x) => ok(x.v)).map((x) => Math.abs(x.v)), 1);
     return `<div class="card-header"><h3 id="money-t">Ke mana uang pergi</h3><p>Nominal dari laporan dan isian Anda</p></div>
@@ -1099,7 +1099,7 @@
     const lines = [];
     const L = (op, label, v, cls = '', note = '', key = '') => lines.push(`<div class="ln ${cls}"><dt>${op ? `<span class="op" aria-hidden="true">${op}</span>` : ''}<span class="lbl-t">${label}${key ? qi(key, label) : ''}</span>${note ? `<small>${note}</small>` : ''}</dt><dd>${ok(v) ? fmt(v) : '<span class="unk">Belum diketahui</span>'}</dd></div>`);
     const isDrop = typeOf(st()) === 'dropship';
-    const rb = r.kepastian.risikoBarang, opex = r.fixedMonthly > 0;
+    const rb = r.kepastian.risikoBarang, opex = r.fixedMonthly > 0, OT = CekReport.opexTampil(r);
     // Pengecekan kecocokan hanya memilih tanda "=", tidak menghasilkan angka baru.
     const near = (a, b) => ok(a) && ok(b) && Math.abs(a - b) < 1;
     L('', 'Penjualan', r.totalSales, '', `${num(r.orders)} pesanan terjual${heldShort(r)}`, 'penjualan');
@@ -1116,11 +1116,11 @@
       if (r.lostCertain || rb.kerugianTanpaNilai) L('−', 'Kerugian retur', r.lostCertain ? -r.lostCertain : NaN, 'minus', rb.kerugianTanpaNilai ? `+ ${num(rb.kerugianTanpaNilai)} kasus nilainya belum diketahui.` : 'barang yang Anda tandai tidak kembali', 'retur_hilang');
       // B2: kompensasi barang hilang yang modalnya diketahui (kompensasi − modal barang hilang).
       if (r.penyesuaian && r.penyesuaian.kompensasi.masukLaba.length) L(r.penyesuaian.kompensasi.bersih < 0 ? '−' : '+', 'Kompensasi barang hilang (bersih)', r.penyesuaian.kompensasi.bersih, r.penyesuaian.kompensasi.bersih < 0 ? 'minus' : '', 'ganti rugi marketplace dikurangi modal barang yang hilang');
-      if (opex) { L('=', 'Laba setelah modal', r.totalMargin, 'sub', '', 'margin_kotor'); L('−', 'Biaya operasional', -r.opex, 'minus', `${fmt(r.fixedMonthly)} per bulan yang Anda isi × ${teksBulan(r)}`, 'opex'); }
+      if (opex) { L('=', 'Laba setelah modal', r.totalMargin, 'sub', '', 'margin_kotor'); L('−', 'Biaya operasional', -r.opex, 'minus', `${fmt(r.fixedMonthly)} per bulan ${OT.asal} × ${teksBulan(r)}`, 'opex'); }
     } else L('−', 'Modal / HPP', NaN, 'minus', 'modal produk belum diisi', 'modal');
     const total = opex ? r.netProfit : r.totalMargin;
-    const label = 'Laba dari data tersedia';
-    const notes = [CekReport.peringatanTotal(r).teks, opex ? 'Setelah biaya operasional yang tercatat.' : 'Biaya operasional belum dicatat.',
+    const label = OT.label;
+    const notes = [CekReport.peringatanTotal(r).teks, OT.catatan || (opex ? 'Setelah biaya operasional yang tercatat.' : 'Biaya operasional belum dicatat.'),
       r.coverage < 0.995 ? `Dari ${pct(r.coverage, 0)} penjualan yang masuk dalam perhitungan.` : '',
       // B1: rentang laba menggantikan "bisa turun" (sudah mencakup retur belum dicek + refund penuh tanpa catatan, tanpa hitung ganda).
       rentangTeks(r)].filter(Boolean).join(' ');
@@ -1166,7 +1166,7 @@
     // Laba bulan tanpa penjualan bermodal belum diketahui → NaN (tampil "—"), bukan Rp0; selisih juga tidak dihitung.
     const key = (m) => (r.ready ? (mKnown(m.total) ? m.total.margin : NaN) : m.total.sales);
     // Sama dengan sampul PDF: rata-rata hanya untuk data ≥ 1 bulan; di bawah itu laba periode data (bukan ekstrapolasi).
-    const lb = CekReport.labaBulanan(r), lbDasar = lb.dasar === 'laba_dari_data_tersedia' ? 'laba dari data tersedia' : 'laba setelah modal';
+    const lb = CekReport.labaBulanan(r), lbDasar = lb.dasar === 'laba_dari_data_tersedia' ? CekReport.opexTampil(r).label.toLowerCase() : 'laba setelah modal';
     const lbSeb = r.statusHpp && r.statusHpp.total === 'sebagian' ? ', dari penjualan yang modalnya diketahui' : '';
     const lbNote = lb.jenis === 'rata' ? `${lbDasar} dibagi ${teksBulan(r)}${r.dasarBulan && r.dasarBulan.jenis === 'bulan_pesanan' ? '' : ' (dinormalisasi per 30,4 hari)'}${lbSeb}`
       : lb.jenis === 'periode' ? `${lbDasar} selama ${num(r.days)} hari data, belum sebulan penuh${lbSeb}` : 'modal belum diisi';
@@ -1290,14 +1290,14 @@
   const PLAT_DOT = (k) => `<i class="sw" style="background:var(--${k})" aria-hidden="true"></i>`;
   /** Status laba & modal: dipakai kartu angka utama halaman Laba (sama dengan Ringkasan). */
   function labaKpis(r) {
-    const K = r.kepastian, c = K.cakupan, opex = r.fixedMonthly > 0;
+    const K = r.kepastian, c = K.cakupan, opex = r.fixedMonthly > 0, OT = CekReport.opexTampil(r);
     const finalBadge = K.laba.final ? '<span class="status verified">Final</span>'
       : '<button type="button" class="status pending final-badge" data-sheet="kepastian" aria-haspopup="dialog" aria-label="Status laba: belum final. Lihat alasannya">Belum final</button>';
     const hppMixed = r.ready && (c.penjualan.estimasi || c.penjualan.estimasiMinimum || c.penjualan.belum);
     const card = (label, value, note, cls = '', extra = '', kind = '') => `<div class="metric-card ${cls}" ${kind ? `data-kpi="${kind}"` : ''}><span class="m-label">${kpiIc(kind)}${label}</span><span class="m-value ${typeof value === 'number' && value < 0 ? 'neg' : ''}">${typeof value === 'number' ? fmt(value) : value}</span>${extra}<span class="m-note">${note}</span></div>`;
     return `<section class="dash-hero laba-kpis" aria-label="Angka utama">
-      ${card(`Laba dari data tersedia${qi(opex ? 'laba_bersih' : 'margin_total', 'Laba dari data tersedia')}`, r.ready ? (opex ? r.netProfit : r.totalMargin) : '<span class="faint">Belum dihitung</span>',
-        `${r.ready ? `${opex ? 'setelah biaya operasional yang tercatat' : 'biaya operasional belum dicatat'}. ${pct(r.coverage, 0)} penjualan masuk dalam perhitungan` : 'isi modal produk agar laba bisa dihitung'}${heldShort(r)}${r.ready && rentangTeks(r) ? `. ${rentangTeks(r)}` : ''}`, 'is-hero', `<div class="m-status">${finalBadge}</div>`)}
+      ${card(`${OT.label}${qi(opex ? 'laba_bersih' : 'margin_total', OT.label)}`, r.ready ? (opex ? r.netProfit : r.totalMargin) : '<span class="faint">Belum dihitung</span>',
+        `${r.ready ? `${OT.catatan ? esc(OT.catatan).replace(/\.$/, '') : opex ? 'setelah biaya operasional yang tercatat' : 'biaya operasional belum dicatat'}. ${pct(r.coverage, 0)} penjualan masuk dalam perhitungan` : 'isi modal produk agar laba bisa dihitung'}${heldShort(r)}${r.ready && rentangTeks(r) ? `. ${rentangTeks(r)}` : ''}`, 'is-hero', `<div class="m-status">${finalBadge}</div>`)}
       ${card(`Penjualan${qi('penjualan', 'Penjualan')}`, r.totalSales, `${num(r.orders)} pesanan terjual${heldShort(r)}`, '', '', 'sales')}
       ${card(`Modal / HPP${qi('modal', 'Modal')}`, r.ready ? r.totalModal : '<span class="faint">Belum diketahui</span>', r.ready ? 'dari penjualan yang modalnya diketahui' : 'modal belum diisi', '',
         hppMixed ? '<div class="m-status"><span class="status estimate">Sebagian perkiraan</span></div>' : r.ready && c.penjualan.terverifikasi > 0 ? '<div class="m-status"><span class="status verified">Terverifikasi</span></div>' : !r.ready ? '<div class="m-status"><span class="status unknown">Belum diketahui</span></div>' : '', 'modal')}
@@ -1429,13 +1429,13 @@
   }
   const SD_ST_ORDER = (k) => ['belum_direkonsiliasi', 'di_luar_periode', 'tidak_cukup_data', 'cocok'].indexOf(k.split('|')[0]);
   function moneyTrace(r) {
-    const opex = r.fixedMonthly > 0, rb = r.kepastian.risikoBarang, isDrop = typeOf(st()) === 'dropship';
+    const opex = r.fixedMonthly > 0, rb = r.kepastian.risikoBarang, isDrop = typeOf(st()) === 'dropship', OT = CekReport.opexTampil(r);
     const out = r.kepastian.cakupan.dikeluarkan;
     const J = r.jejakUang, JT = J.total, sdT = saldoTrace();
     const others = [
       ...(r.ready && r.knownPacking ? [[isDrop ? 'Biaya dropship' : 'Packing', -r.knownPacking]] : []),
       ...(r.ready && (r.lostCertain || rb.kerugianTanpaNilai) ? [['Kerugian retur', r.lostCertain ? -r.lostCertain : NaN, rb.kerugianTanpaNilai ? `+ ${num(rb.kerugianTanpaNilai)} kasus nilainya belum diketahui.` : '']] : []),
-      ...(r.ready && opex ? [['Biaya operasional', -r.opex]] : []),
+      ...(r.ready && opex ? [['Biaya operasional', -r.opex, OT.asal === 'yang Anda isi' ? '' : OT.asal]] : []),
     ];
     const val = (v, cls = '') => `<b class="tr-v ${cls} ${ok(v) && v < 0 ? 'neg' : ''}">${ok(v) ? fmt(v) : 'Belum diketahui'}</b>`;
     const step = (n, title, body, cls = '') => `<li class="tr-step ${cls}"><span class="tr-n" aria-hidden="true">${n}</span><div class="tr-body"><span class="tr-k">${title}</span>${body}</div></li>`;
@@ -1452,7 +1452,7 @@
         ${step(3, 'Dana pesanan dilepas', `${val(r.totalReceived)}<span class="tr-note">${r.ready && Math.abs(out.danaDiterima) >= 1 ? `${fmt(out.danaDiterima)} dari ${num(out.jumlahPesanan)} pesanan yang HPP-nya belum diketahui tidak dihitung dalam laba` : 'menurut Laporan Penghasilan'} ${trStatus(JT.dana.status)}</span>`)}
         ${step(4, 'Modal / HPP', `${val(r.ready ? -r.totalModal : NaN)}<span class="tr-note">${r.ready ? 'dari modal yang Anda isi' : 'modal belum diisi'}</span>`, r.ready ? '' : 'is-unknown')}
         ${step(5, 'Biaya lain', others.length ? `<ul class="tr-list">${others.map(([l, v, n]) => `<li><span>${l}${n ? `<small>${n}</small>` : ''}</span>${val(v)}</li>`).join('')}</ul>` : '<span class="tr-note">Tidak ada biaya lain yang tercatat</span>')}
-        ${step(6, 'Laba dari data tersedia', `${val(r.ready ? (opex ? r.netProfit : r.totalMargin) : NaN)}<span class="tr-note">${r.ready ? `${pct(r.coverage, 0)} penjualan masuk dalam perhitungan` : 'belum bisa dihitung'}</span>`, 'is-result')}
+        ${step(6, OT.label, `${val(r.ready ? (opex ? r.netProfit : r.totalMargin) : NaN)}<span class="tr-note">${r.ready ? `${pct(r.coverage, 0)} penjualan masuk dalam perhitungan` : 'belum bisa dihitung'}</span>${r.ready && OT.catatan ? `<span class="tr-sub">${esc(OT.catatan)}</span>` : ''}`, 'is-result')}
       </ol>
       <div class="tr-after">
         <p class="tr-after-k">Di luar perhitungan laba</p>
@@ -1509,9 +1509,11 @@
       [rb.kerugianTanpaNilai ? `+ ${num(rb.kerugianTanpaNilai)} kasus nilainya belum diketahui.` : '', rb.risikoTanpaNilai ? `${num(rb.risikoTanpaNilai)} kasus yang belum dicek belum punya nilai.` : '',
         'Refund ke pembeli sudah termasuk dalam penjualan, jadi tidak dikurangkan lagi di sini. Rinciannya ada di Jejak uang.'].filter(Boolean).join(' ')));
     if (r.fixedMonthly > 0) {
-      const fc = (st().fixedCosts || []).filter((x) => ok(x.amount) && x.amount > 0);
-      groups.push(costGroup('Biaya operasional', r.ready ? -r.opex : NaN, fc.map((x) => `<li class="cb-row"><div class="cb-l"><b>${esc(x.label || 'Tanpa nama')}</b><span class="cb-src">Sumber: isian Anda</span></div><div class="cb-v"><b>${fmt(x.amount)}</b><span class="faint">per bulan</span></div></li>`), false,
-        `${fmt(r.fixedMonthly)} per bulan × ${teksBulan(r)}, dihitung mesin hitung.`));
+      // A.26: hanya biaya yang dibebankan ke tampilan ini (bersama hanya bila semua marketplace ditampilkan).
+      const bebankan = (x) => { const u = x.untuk === 'shopee' || x.untuk === 'tiktok' ? x.untuk : 'semua'; return u === 'semua' ? r.opexBagian.semuaMarketplace : r.has[u]; };
+      const fc = (st().fixedCosts || []).filter((x) => ok(x.amount) && x.amount > 0 && bebankan(x));
+      groups.push(costGroup('Biaya operasional', r.ready ? -r.opex : NaN, fc.map((x) => `<li class="cb-row"><div class="cb-l"><b>${esc(x.label || 'Tanpa nama')}</b><span class="cb-src">Sumber: isian Anda${x.untuk === 'shopee' || x.untuk === 'tiktok' ? `, khusus ${PNAME[x.untuk]}` : ''}</span></div><div class="cb-v"><b>${fmt(x.amount)}</b><span class="faint">per bulan</span></div></li>`), false,
+        [`${fmt(r.fixedMonthly)} per bulan × ${teksBulan(r)}, dihitung mesin hitung.`, CekReport.opexTampil(r).catatan].filter(Boolean).join(' ')));
     }
     // Komposisi biaya: lebar batang = besar tiap kelompok dari engine (gambar saja, tanpa persen buatan UI).
     const comp = [['Potongan Shopee', r.has.shopee ? S.feeTotal : 0, 'c-sh'], ['Potongan TikTok Shop', r.has.tiktok ? T.feeTotal : 0, 'c-tt'],
@@ -1583,7 +1585,7 @@
     const running = r.last && r.last < new Date(+lastM.month.slice(0, 4), +lastM.month.slice(5), 0).toLocaleDateString('sv-SE');
     const lab = (m, v) => mLaba(r.ready, m.total, v);
     return `<details class="disclose month-table" ${view.monthOpen ? 'open' : ''} id="month-table"><summary>Tabel per bulan (${num(r.months.length)} bulan)</summary>
-      <div class="tablewrap"><table class="data"><thead><tr><th scope="col">Bulan</th><th scope="col">Pesanan</th><th scope="col">Penjualan</th><th scope="col">Potongan</th><th scope="col">Dana diterima</th><th scope="col">Laba setelah modal</th>${opex ? '<th scope="col">Laba dari data tersedia</th>' : ''}</tr></thead>
+      <div class="tablewrap"><table class="data"><thead><tr><th scope="col">Bulan</th><th scope="col">Pesanan</th><th scope="col">Penjualan</th><th scope="col">Potongan</th><th scope="col">Dana diterima</th><th scope="col">Laba setelah modal</th>${opex ? `<th scope="col">${CekReport.opexTampil(r).label}</th>` : ''}</tr></thead>
       <tbody>${r.months.map((m) => `<tr><th scope="row">${monthLong(m.month)}${blmLengkap(m) ? ' <span class="faint tiny">(belum lengkap)</span>' : ''}</th><td>${num(m.total.orders)}</td><td>${fmt(m.total.sales)}</td><td class="neg">${fmt(m.total.fees)}</td><td>${fmt(m.total.received)}</td><td>${lab(m, m.total.margin)}</td>${opex ? `<td>${lab(m, m.total.net)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${r.ready ? '' : '<p class="tiny faint">Laba per bulan muncul setelah modal produk diisi.</p>'}</details>`;
   }
@@ -2299,10 +2301,11 @@
             <div class="field"><label for="s-packing">${isDrop ? 'Biaya dropship per pesanan' : 'Packing per pesanan'}${qi(isDrop ? 'dropship_fee' : 'packing_in')}</label><div class="input"><span>Rp</span><input id="s-packing" type="number" min="0" step="100" inputmode="numeric" placeholder="Misalnya 2000" value="${ok(s.packing) && s.packing > 0 ? s.packing : ''}" ${dis}></div><span class="hint">${isDrop ? 'Packing atau jasa yang ditagih supplier per pesanan. Contoh: Rp3.000 per paket.' : 'Plastik, bubble wrap, dan lakban per paket. Contoh: Rp1.500. Dikurangkan dari laba setiap pesanan.'}</span></div>
           </div>
           <div class="field"><span class="label">Biaya operasional per bulan${qi('opex_in')}</span>
-            <span class="hint" style="margin:0 0 6px">Biaya tetap toko yang tidak ada di laporan marketplace. Contoh: gaji admin Rp2.000.000, sewa gudang Rp1.000.000. Dikalikan jumlah bulan yang dipilih (tanpa pilihan bulan: lama data).</span>
+            <span class="hint" style="margin:0 0 6px">Biaya tetap toko yang tidak ada di laporan marketplace. Contoh: gaji admin Rp2.000.000, sewa gudang Rp1.000.000. Dikalikan jumlah bulan yang dipilih (tanpa pilihan bulan: lama data). Biaya "Semua marketplace" hanya dikurangkan saat Anda melihat semua marketplace; biaya khusus Shopee atau TikTok Shop dikurangkan dari marketplace itu.</span>
             <div class="costs-list">${(s.fixedCosts || []).map((c, i) => `<div class="cost-row"><input class="plain" id="fc-label-${i}" value="${esc(c.label)}" placeholder="Misalnya gaji admin" aria-label="Nama biaya ${i + 1}" ${dis}>
               <div class="input"><span>Rp</span><input id="fc-amount-${i}" type="number" min="0" step="10000" value="${ok(c.amount) ? c.amount : ''}" aria-label="Jumlah biaya ${i + 1}" ${dis}></div>
-              ${demo ? '<span></span>' : `<button class="x" type="button" data-fc-del="${i}" aria-label="Hapus biaya ${i + 1}">×</button>`}</div>`).join('')}</div>
+              ${demo ? '<span></span>' : `<button class="x" type="button" data-fc-del="${i}" aria-label="Hapus biaya ${i + 1}">×</button>`}
+              <label class="fc-untuk"><span>Untuk</span><select class="plain" id="fc-untuk-${i}" aria-label="Biaya ${i + 1} untuk marketplace" ${dis}>${[['semua', 'Semua marketplace'], ['shopee', 'Shopee saja'], ['tiktok', 'TikTok Shop saja']].map(([k, l]) => `<option value="${k}" ${(c.untuk === 'shopee' || c.untuk === 'tiktok' ? c.untuk : 'semua') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('')}</div>
             ${demo ? '' : `<div><button class="btn sm quiet" type="button" id="fc-add">+ Tambah biaya: gaji, sewa, iklan${type === 'produsen' ? ', sewa dapur/alat' : ''}</button></div>`}</div>
           ${pemasukanPanel(s, r, dis)}`)}
         ${optSec('target', '5', 'Target bisnis', 'Patokan untuk menilai produk dan bulan. Tidak mengubah angka laba.',
@@ -3348,7 +3351,8 @@
       ['Retur tidak kembali', ...plats.map(() => ''), R(-r.lostCertain)],
       ...(r.kepastian.risikoBarang.kerugianTanpaNilai ? [['Kasus retur tidak kembali tanpa nilai (belum dikurangkan)', ...plats.map(() => ''), r.kepastian.risikoBarang.kerugianTanpaNilai]] : []),
       ['Laba setelah modal', ...plats.map((k) => RH(k, r[k].margin)), RH('total', r.totalMargin)],
-      ['Biaya operasional', ...plats.map(() => ''), R(-r.opex)], ['Laba dari data tersedia (setelah biaya operasional)', ...plats.map(() => ''), R(r.netProfit)],
+      ['Biaya operasional', ...plats.map(() => ''), R(-r.opex)], [CekReport.opexTampil(r).bersama ? CekReport.opexTampil(r).label : 'Laba dari data tersedia (setelah biaya operasional)', ...plats.map(() => ''), R(r.netProfit)],
+      ...(CekReport.opexTampil(r).catatan ? [['Catatan biaya operasional', ...plats.map(() => ''), CekReport.opexTampil(r).catatan]] : []),
       ['Porsi penjualan dengan modal diketahui (%)', ...plats.map((k) => +(r[k].coverage * 100).toFixed(1)), +(r.coverage * 100).toFixed(1)]]), 'Ringkasan');
     // Laba bulanan: "Belum diketahui" bila bulan itu tanpa penjualan bermodal; kosong bila tanpa transaksi (bukan 0).
     const STATUS_BLN = { tidak_diketahui: 'Belum diketahui', sebagian: 'Modal sebagian', lengkap: 'Modal lengkap', kosong: 'Tidak ada transaksi' };
@@ -3436,7 +3440,13 @@
       if (f === 'bulan') x.bulan = /^\d{4}-\d{2}$/.test(v) ? v : '';
       else x.amount = n(v, 0, 1e12);
     }
-    else if (id.startsWith('fc-')) { const [, f, i] = id.split('-'); const c = settings.fixedCosts[+i]; if (f === 'label') { c.label = v; save(); return; } c.amount = n(v, 0, 1e12); }
+    else if (id.startsWith('fc-')) {
+      const [, f, i] = id.split('-'); const c = settings.fixedCosts[+i]; if (!c) return;
+      if (f === 'label') { c.label = v; save(); return; }
+      // A.26: data lama tanpa `untuk` tetap dibaca sebagai biaya bersama; hanya nilai yang dikenal yang disimpan.
+      if (f === 'untuk') { if (v === 'shopee' || v === 'tiktok') c.untuk = v; else delete c.untuk; }
+      else c.amount = n(v, 0, 1e12);
+    }
     else if (id === 'pf-store' || id === 'pf-owner') { profile[id === 'pf-store' ? 'store' : 'owner'] = v; saveProfile(); return; }
     else return;
     save();
