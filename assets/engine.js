@@ -123,6 +123,41 @@ const Engine = (() => {
   const isTiktokOrderHeader = (row) => hasAny(row, COL.ttOrderId) && hasAny(row, COL.ttSkuId) && hasAny(row, COL.ttQty) && !hasAny(row, ['Return Order ID']);
   const isModalTemplateHeader = headerHas(['Kode', 'Modal per unit (Rp)']);
 
+  /**
+   * Laporan Penghasilan Shopee yang sangat besar (terlihat Des 2026, ±15.700 baris) dipecah Shopee menjadi beberapa sheet:
+   * "Penghasilan - 1" (berhenti di 10.000 baris), "Penghasilan - 2", dst., masing-masing dengan judul kolom sendiri.
+   * Fungsi ini menyatukannya kembali menjadi satu sheet "Penghasilan" agar dibaca persis seperti laporan biasa.
+   * Input : wb {name, sheets}. Output: wb baru (wb asli tidak diubah), atau wb yang sama bila tidak terpecah.
+   * Judul kolom setiap potongan WAJIB sama persis; bila berbeda, file ditolak (tidak ditebak) agar kolom tidak tertukar.
+   */
+  function gabungPenghasilanTerpecah(wb) {
+    const sheets = wb && wb.sheets;
+    if (!sheets || sheets['Penghasilan']) return wb;
+    const potongan = Object.keys(sheets).map((n) => { const m = /^Penghasilan\s*-\s*(\d+)$/.exec(n); return m ? { n, no: +m[1] } : null; })
+      .filter(Boolean).sort((a, b) => a.no - b.no);
+    if (!potongan.length) return wb;
+    // Nomor harus lengkap 1, 2, 3, … agar tidak ada potongan yang hilang tanpa ketahuan.
+    potongan.forEach((p, i) => {
+      if (p.no !== i + 1) throw new Error(`Laporan Penghasilan Shopee terpecah, tetapi sheet "Penghasilan - ${i + 1}" tidak ada. Unduh ulang laporan dari Seller Centre.`);
+    });
+    const KUNCI = ['No. Pesanan', 'Lihat berdasarkan'];
+    const pertama = sheets[potongan[0].n], h0 = findHeader(pertama, KUNCI);
+    if (h0 < 0) throw new Error(`Kolom "No. Pesanan" tidak ditemukan di sheet ${potongan[0].n}.`);
+    const judul = JSON.stringify(pertama[h0].map(str));
+    const gabung = pertama.slice();
+    for (const p of potongan.slice(1)) {
+      const aoa = sheets[p.n], h = findHeader(aoa, KUNCI);
+      if (h < 0 || JSON.stringify(aoa[h].map(str)) !== judul) {
+        throw new Error(`Judul kolom sheet "${p.n}" berbeda dengan "${potongan[0].n}", jadi laporan tidak dibaca agar angka tidak tertukar. Unduh ulang laporan atau pilih rentang tanggal lebih pendek.`);
+      }
+      gabung.push(...aoa.slice(h + 1));   // hanya baris data; baris judul potongan berikutnya dibuang
+    }
+    const baru = {};
+    for (const [n, v] of Object.entries(sheets)) if (!potongan.some((p) => p.n === n)) baru[n] = v;
+    baru['Penghasilan'] = gabung;
+    return { ...wb, sheets: baru, penghasilanTerpecah: potongan.length };
+  }
+
   /* ---------- deteksi jenis file ---------- */
   function detect(wb) {
     const names = Object.keys(wb.sheets);
@@ -607,7 +642,8 @@ const Engine = (() => {
     return { kind: 'tiktok_return', cases };
   }
 
-  function parseWorkbook(wb) {
+  function parseWorkbook(wbAsli) {
+    const wb = gabungPenghasilanTerpecah(wbAsli);   // Laporan Penghasilan Shopee besar yang dipecah per 10.000 baris
     const kind = detect(wb);
     const fn = { shopee_income: parseShopeeIncome, tiktok_income: parseTiktokIncome, shopee_return: parseShopeeReturn,
       tiktok_return: parseTiktokReturn, shopee_orders: parseShopeeOrders, tiktok_orders: parseTiktokOrders, modal_template: parseModalTemplate }[kind];
@@ -2912,7 +2948,7 @@ const Engine = (() => {
     return n;
   }
 
-  return { ALASAN_KELUAR, periksaModalRata, pesananPerPeriode, pesananAntara, kebocoran, num, angkaIsian, date, norm, detect, sheetsFromSheetJS, monthName, parseWorkbook, compute, simulate, hpp, shopeeRatio, insights, templateRows, buildCatalog, modeOf,
+  return { ALASAN_KELUAR, periksaModalRata, pesananPerPeriode, pesananAntara, kebocoran, num, angkaIsian, date, norm, detect, gabungPenghasilanTerpecah, sheetsFromSheetJS, monthName, parseWorkbook, compute, simulate, hpp, shopeeRatio, insights, templateRows, buildCatalog, modeOf,
     matchShopeeOrder, shopeeLineValue,
     CAT_LABEL, TEMPLATE_HEADER };
 })();
