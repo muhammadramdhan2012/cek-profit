@@ -831,7 +831,9 @@
     status_export_berbeda: ['status pesanan berbeda antar file export', { label: 'Unggah export terbaru', go: 'data', section: 'unggah' }],
     identitas_berbeda: ['nama atau variasi produk berbeda antar file', { label: 'Periksa modal', go: 'data', section: 'modal' }],
     identitas_sebagian: ['kode produk hanya ada di sebagian file', { label: 'Periksa modal', go: 'data', section: 'modal' }],
-    tiktok_jumlah_belum_terbukti: ['jumlah barang TikTok belum dicocokkan', { label: 'Unggah export TikTok', go: 'data', section: 'unggah' }],
+    // Status ini hanya muncul bila export TikTok SUDAH diunggah (jumlah barang diambil dari export, tidak ada di Laporan
+    // Penghasilan untuk dicocokkan). Karena itu tanpa tombol: seller tidak perlu mengunggah apa pun lagi.
+    tiktok_jumlah_belum_terbukti: ['jumlah barang dari export TikTok, belum bisa dicocokkan dengan Laporan Penghasilan'],
   };
   const teksAlasan = (k) => (ALASAN_BELUM[k] ? ALASAN_BELUM[k][0] : 'data pesanan belum cocok');
   /** Alasan dengan penjualan terbesar (hitungan lengkap engine) → teks + tombol tindakannya. null bila kosong. */

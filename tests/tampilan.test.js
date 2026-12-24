@@ -918,5 +918,10 @@ test('Video cara isi modal: satu video & poster untuk setiap jenis usaha; tidak 
   }
   truthy(/url\.pathname\.startsWith\('\/video\/'\)\) return;/.test(sw) && !/video\//.test(sw.match(/const CORE = \[[\s\S]*?\];/)[0]), 'video/ dilewati service worker');
 });
+test('T-TT alasan "jumlah barang TikTok" (export sudah diunggah) tidak menyuruh unggah export lagi', () => {
+  const baris = src('app.js').split('\n').find((l) => /^\s*tiktok_jumlah_belum_terbukti:/.test(l)) || '';
+  truthy(/belum bisa dicocokkan dengan Laporan Penghasilan/.test(baris), 'teks alasan baru');
+  truthy(!/label:/.test(baris), 'tanpa tombol tindakan');
+});
 console.log(failed ? `\n${failed} uji GAGAL` : '\nSemua uji lulus');
 process.exitCode = failed ? 1 : 0;
